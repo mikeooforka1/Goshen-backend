@@ -4,83 +4,111 @@ const router = express.Router();
 
 // Login: name, className, role, token, term
 router.post('/login', async (req, res) => {
-  // Trim all string inputs to avoid extra space issues
-  const name = req.body.name ? req.body.name.trim() : '';
-  const className = req.body.className ? req.body.className.trim() : '';
-  const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
-  const token = req.body.token ? req.body.token.trim() : '';
-  const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
+  console.log('[POST] /api/auth/login', req.body);
+  try {
+    // Trim all string inputs to avoid extra space issues
+    const name = req.body.name ? req.body.name.trim() : '';
+    const className = req.body.className ? req.body.className.trim() : '';
+    const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
+    const token = req.body.token ? req.body.token.trim() : '';
+    const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
 
-  // Only allow student and teacher roles
-  if (!['student', 'teacher'].includes(role)) {
-    return res.status(400).json({ error: 'Invalid role.' });
+    // Only allow student and teacher roles
+    if (!['student', 'teacher'].includes(role)) {
+      console.log('Invalid role:', role);
+      return res.status(400).json({ error: 'Invalid role.' });
+    }
+
+    // Only allow valid terms
+    if (!['first', 'second', 'third'].includes(term)) {
+      console.log('Invalid term:', term);
+      return res.status(400).json({ error: 'Invalid term.' });
+    }
+
+    // Find user by trimmed name, className, role, token, and term
+    const user = await User.findOne({ name, className, role, token, term });
+    if (!user) {
+      console.log('Invalid credentials for:', { name, className, role, token, term });
+      return res.status(400).json({ error: 'Invalid credentials.' });
+    }
+
+    // After finding user and before sending response
+    if (!req.session) {
+      console.error('Session middleware not initialized!');
+      return res.status(500).json({ error: 'Session not available.' });
+    }
+    req.session.userId = user._id;
+    req.session.role = user.role;
+    req.session.name = user.name;
+    // Add any other info you need
+
+    // Authenticated: return user info (no password/token)
+    const { token: userToken, ...userWithoutToken } = user.toObject();
+    console.log('User authenticated:', userWithoutToken._id);
+    res.json({ success: true, user: userWithoutToken });
+  } catch (err) {
+    console.error('Error in /login:', err);
+    res.status(500).json({ error: 'Internal server error.' });
   }
-
-  // Only allow valid terms
-  if (!['first', 'second', 'third'].includes(term)) {
-    return res.status(400).json({ error: 'Invalid term.' });
-  }
-
-  // Find user by trimmed name, className, role, token, and term
-  const user = await User.findOne({ name, className, role, token, term });
-  if (!user) {
-    return res.status(400).json({ error: 'Invalid credentials.' });
-  }
-
-  // After finding user and before sending response
-  req.session.userId = user._id;
-  req.session.role = user.role;
-  req.session.name = user.name;
-  // Add any other info you need
-
-  // Authenticated: return user info (no password/token)
-  const { token: userToken, ...userWithoutToken } = user.toObject();
-  res.json({ success: true, user: userWithoutToken });
 });
 
 // (Optional) Admin-only route to create users directly in DB
 router.post('/create-user', async (req, res) => {
-  // Trim all string inputs to avoid extra space issues
-  const name = req.body.name ? req.body.name.trim() : '';
-  const className = req.body.className ? req.body.className.trim() : '';
-  const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
-  const token = req.body.token ? req.body.token.trim() : '';
-  const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
-  const photo = req.body.photo;
-
-  if (!['student', 'teacher'].includes(role)) {
-    return res.status(400).json({ error: 'Role must be student or teacher.' });
-  }
-
-  if (!['first', 'second', 'third'].includes(term)) {
-    return res.status(400).json({ error: 'Term must be first, second, or third.' });
-  }
-
+  console.log('[POST] /api/auth/create-user', req.body);
   try {
+    // Trim all string inputs to avoid extra space issues
+    const name = req.body.name ? req.body.name.trim() : '';
+    const className = req.body.className ? req.body.className.trim() : '';
+    const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
+    const token = req.body.token ? req.body.token.trim() : '';
+    const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
+    const photo = req.body.photo;
+
+    if (!['student', 'teacher'].includes(role)) {
+      console.log('Invalid role for create-user:', role);
+      return res.status(400).json({ error: 'Role must be student or teacher.' });
+    }
+
+    if (!['first', 'second', 'third'].includes(term)) {
+      console.log('Invalid term for create-user:', term);
+      return res.status(400).json({ error: 'Term must be first, second, or third.' });
+    }
+
     const user = await User.create({ name, role, className, token, term, photo });
+    console.log('User created:', user._id);
     res.json({ success: true, user });
   } catch (err) {
+    console.error('Error in /create-user:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
+// Middleware for authentication
 function requireAuth(req, res, next) {
   if (req.session && req.session.userId) {
     return next();
   }
+  console.log('Unauthorized access attempt');
   res.status(401).json({ error: 'Unauthorized' });
 }
 
 // Example usage:
 router.get('/protected-data', requireAuth, async (req, res) => {
+  console.log('[GET] /api/auth/protected-data', { userId: req.session.userId });
   // Only accessible if logged in
   res.json({ data: 'Secret data' });
 });
 
+// Logout route
 router.post('/logout', (req, res) => {
-  req.session.destroy(() => {
+  console.log('[POST] /api/auth/logout', { userId: req.session?.userId });
+  if (req.session) {
+    req.session.destroy(() => {
+      res.json({ success: true });
+    });
+  } else {
     res.json({ success: true });
-  });
+  }
 });
 
 module.exports = router;

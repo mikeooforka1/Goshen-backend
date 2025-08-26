@@ -49,82 +49,89 @@ const StudentExamSubmission = mongoose.model('StudentExamSubmission', studentExa
 
 // Get all exams created by a specific teacher
 router.get('/teacher', async (req, res) => {
+  console.log('[GET] /api/exams/teacher', req.query);
   try {
     const { teacherId } = req.query;
     if (!teacherId) {
+      console.log('Missing teacherId');
       return res.status(400).json({ error: 'teacherId is required.' });
     }
     if (!mongoose.Types.ObjectId.isValid(teacherId)) {
+      console.log('Invalid teacherId');
       return res.status(400).json({ error: 'Invalid teacherId.' });
     }
     const exams = await Exam.find({ createdBy: teacherId }).sort({ createdAt: -1 });
+    console.log('Exams found:', exams.length);
     res.json(exams);
   } catch (err) {
+    console.error('Error in /teacher:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 // Publish exam (teacher)
 router.post('/publish', async (req, res) => {
+  console.log('[POST] /api/exams/publish', req.body);
   try {
     const examData = req.body;
-    // Ensure class is provided
     if (!examData.class) {
+      console.log('Missing class in publish');
       return res.status(400).json({ error: 'Class is required to publish the exam.' });
     }
     examData.status = 'published';
-    // Optionally, validate teacherId and other fields here
-
-    // Save the exam for the specified class
     const exam = new Exam(examData);
     await exam.save();
-
+    console.log('Exam published:', exam._id);
     res.json({ success: true, exam });
   } catch (err) {
+    console.error('Error in /publish:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
 // Get all published exams for student (by class, term, and schedule)
 router.get('/published', async (req, res) => {
+  console.log('[GET] /api/exams/published', req.query);
   try {
     const { class: className, term } = req.query;
     const now = new Date();
-    // Find all published exams for the class and term, scheduled for now or future
     const exams = await Exam.find({
       class: className,
       term,
       status: 'published',
-      endDate: { $gte: now } // Show exams that are still available or upcoming
+      endDate: { $gte: now }
     }).sort({ startDate: 1 });
+    console.log('Published exams found:', exams.length);
     if (!exams || exams.length === 0) {
       return res.status(404).json({ error: 'No scheduled exams found for your class and term.' });
     }
     res.json(exams);
   } catch (err) {
+    console.error('Error in /published:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 // Student submits exam answers (with photo support)
 router.post('/submit', async (req, res) => {
+  console.log('[POST] /api/exams/submit', req.body);
   try {
     const {
       examId,
       studentId,
       answers,
-      questions, // <-- accept questions
+      questions,
       flaggedQuestions,
       timeSpent,
       violations,
       submittedAt,
       photo,
-      term // <-- accept term
+      term
     } = req.body;
 
-    // Check if this student has already submitted for this exam
     const alreadySubmitted = await StudentExamSubmission.findOne({ examId, studentId });
     if (alreadySubmitted) {
+      console.log('Already submitted:', { examId, studentId });
       return res.status(400).json({ error: 'You have already taken this exam. Retaking is not allowed.' });
     }
 
@@ -132,28 +139,29 @@ router.post('/submit', async (req, res) => {
       examId,
       studentId,
       answers,
-      questions, // <-- save questions
+      questions,
       flaggedQuestions,
       timeSpent,
       violations,
       submittedAt: submittedAt || new Date(),
       photo,
-      term // <-- save term
+      term
     });
     await submission.save();
+    console.log('Exam submitted:', submission._id);
     res.json({ success: true, message: 'Exam submitted successfully.', submission });
   } catch (err) {
+    console.error('Error in /submit:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
 // Save exam draft (teacher)
 router.post('/save-draft', async (req, res) => {
+  console.log('[POST] /api/exams/save-draft', req.body);
   try {
     const examData = req.body;
     examData.status = 'draft';
-
-    // If examData contains _id, update existing draft; else, create new
     let exam;
     if (examData._id) {
       exam = await Exam.findByIdAndUpdate(
@@ -161,22 +169,26 @@ router.post('/save-draft', async (req, res) => {
         { $set: examData },
         { new: true, upsert: true }
       );
+      console.log('Draft updated:', exam._id);
     } else {
       exam = new Exam(examData);
       await exam.save();
+      console.log('Draft created:', exam._id);
     }
-
     res.json({ success: true, exam });
   } catch (err) {
+    console.error('Error in /save-draft:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
 // Get all student submissions for a specific exam or student (photo included)
 router.get('/submissions', async (req, res) => {
+  console.log('[GET] /api/exams/submissions', req.query);
   try {
     const { examId, studentId } = req.query;
     if (!examId && !studentId) {
+      console.log('Missing examId or studentId');
       return res.status(400).json({ error: 'examId or studentId is required.' });
     }
     let query = {};
@@ -186,69 +198,75 @@ router.get('/submissions', async (req, res) => {
     const submissions = await StudentExamSubmission.find(query)
       .populate('studentId')
       .populate('examId');
-    res.json(submissions); // photo field is included in response
+    console.log('Submissions found:', submissions.length);
+    res.json(submissions);
   } catch (err) {
+    console.error('Error in /submissions:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
 // Get all submissions for a specific student
 router.get('/student-submissions', async (req, res) => {
+  console.log('[GET] /api/exams/student-submissions', req.query);
   try {
     const { studentId } = req.query;
     if (!studentId) {
+      console.log('Missing studentId');
       return res.status(400).json({ error: 'studentId is required.' });
     }
     const submissions = await StudentExamSubmission.find({ studentId })
       .populate('examId');
+    console.log('Student submissions found:', submissions.length);
     res.json(submissions);
   } catch (err) {
+    console.error('Error in /student-submissions:', err);
     res.status(400).json({ error: err.message });
   }
 });
 
 // Get all student submissions for all exams created by a specific teacher
 router.get('/all-submissions', async (req, res) => {
+  console.log('[GET] /api/exams/all-submissions', req.query);
   try {
     const { teacherId } = req.query;
     if (!teacherId) {
+      console.log('Missing teacherId');
       return res.status(400).json({ error: 'teacherId is required.' });
     }
-    // Find all exams created by this teacher
     const exams = await Exam.find({ createdBy: teacherId });
     const examIds = exams.map(exam => exam._id);
-
-    // Find all submissions for these exams
     const submissions = await StudentExamSubmission.find({ examId: { $in: examIds } })
       .populate('studentId')
       .populate('examId');
+    console.log('All submissions found:', submissions.length);
     res.json(submissions);
   } catch (err) {
+    console.error('Error in /all-submissions:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 // Get categorized exams for a student (pending, taken, missed)
 router.get('/categorized-exams', async (req, res) => {
+  console.log('[GET] /api/exams/categorized-exams', req.query);
   try {
     const { class: className, term, studentId } = req.query;
     if (!className || !studentId) {
+      console.log('Missing class or studentId');
       return res.status(400).json({ error: 'class and studentId are required.' });
     }
     const now = new Date();
-
-    // Get all published exams for the class and term
     const exams = await Exam.find({
       class: className,
       term,
       status: 'published'
     }).sort({ startDate: 1 });
+    console.log('Published exams for categorization:', exams.length);
 
-    // Get all submissions for this student
     const submissions = await StudentExamSubmission.find({ studentId });
     const takenExamIds = submissions.map(sub => sub.examId.toString());
 
-    // Categorize exams
     const pending = [];
     const taken = [];
     const missed = [];
@@ -267,33 +285,40 @@ router.get('/categorized-exams', async (req, res) => {
       }
     });
 
+    console.log('Categorized exams:', {
+      pending: pending.length,
+      taken: taken.length,
+      missed: missed.length
+    });
+
     res.json({ pending, taken, missed });
   } catch (err) {
+    console.error('Error in /categorized-exams:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 // Get all submitted exams grouped by student for a teacher
 router.get('/submitted-by-student', async (req, res) => {
+  console.log('[GET] /api/exams/submitted-by-student', req.query);
   try {
     const { teacherId } = req.query;
     if (!teacherId) {
+      console.log('Missing teacherId');
       return res.status(400).json({ error: 'teacherId is required.' });
     }
     if (!mongoose.Types.ObjectId.isValid(teacherId)) {
+      console.log('Invalid teacherId');
       return res.status(400).json({ error: 'Invalid teacherId.' });
     }
-    // Find all exams created by this teacher
     const exams = await Exam.find({ createdBy: teacherId });
     const examIds = exams.map(exam => exam._id);
 
-    // Find all submissions for these exams, populate student and exam
     const submissions = await StudentExamSubmission.find({ examId: { $in: examIds } })
       .populate('studentId')
       .populate('examId');
-    // Each submission includes: answers, questions, term, photo, flaggedQuestions, timeSpent, violations, submittedAt, etc.
+    console.log('Grouped submissions found:', submissions.length);
 
-    // Group submissions by student
     const grouped = {};
     submissions.forEach(sub => {
       const studentId = sub.studentId?._id?.toString() || sub.studentId?.toString();
