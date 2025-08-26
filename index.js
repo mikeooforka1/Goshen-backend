@@ -22,17 +22,15 @@ app.use(cors({
   optionsSuccessStatus: 204
 }));
 
-// Handle preflight requests for all routes
-app.options('*', cors());
-
 // Connect to MongoDB
+console.log('MongoDB URI:', process.env.MONGODB_URI);
 mongoose.connect(process.env.MONGODB_URI, { useNewUrlParser: true, useUnifiedTopology: true })
   .then(() => console.log('MongoDB connected'))
   .catch(err => console.error('MongoDB error:', err));
 
 // Session middleware for robust authentication
 app.use(session({
-  secret: 'your_super_secret_key', // Change this to a strong secret!
+  secret: process.env.JWT_SECRET, // Use secret from .env for better security
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -67,16 +65,7 @@ app.use('/api/exams', examsRoute);
 app.use('/api/results', resultsRoute);
 
 // Example: log model imports (if you want to verify models are loaded)
-try {
-  const User = require('./models/User');
-  const Exam = require('./models/Exam');
-  const StudentExamSubmission = require('./models/StudentExamSubmission');
-  const Announcement = require('./models/Announcement');
-  const Result = require('./models/Result');
-  console.log('Models loaded: User, Exam, StudentExamSubmission, Announcement, Result');
-} catch (err) {
-  console.error('Error loading models:', err);
-}
+
 
 // Global error handler for robustness
 app.use((err, req, res, next) => {
@@ -86,5 +75,4 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`Backend is wired to frontend at https://goshen-prinath-academy.vercel.app`);
 });
