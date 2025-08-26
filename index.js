@@ -22,6 +22,19 @@ mongoose.connect(process.env.MONGODB_URI, { useNewUrlParser: true, useUnifiedTop
   .then(() => console.log('MongoDB connected'))
   .catch(err => console.error('MongoDB error:', err));
 
+// Session middleware
+app.use(session({
+  secret: 'your_super_secret_key', // Change this to a strong secret!
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 30 * 60 * 1000, // 30 minutes
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production', // Use HTTPS in production
+    sameSite: 'lax'
+  }
+}));
+
 // Import and use routes
 const authRoutes = require('./routes/auth');
 app.use('/api/auth', authRoutes);
@@ -49,18 +62,6 @@ app.use('/api/results', resultsRoutes);
 // app.use('/api/existingteacherregistration', existingTeacherRegistrationRoutes);
 
 // Remove in-memory storage and profile/registration endpoints if using MongoDB for all user data
-
-app.use(session({
-  secret: 'your_super_secret_key', // Change this to a strong secret!
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    maxAge: 30 * 60 * 1000, // 30 minutes
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production', // Use HTTPS in production
-    sameSite: 'lax'
-  }
-}));
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
