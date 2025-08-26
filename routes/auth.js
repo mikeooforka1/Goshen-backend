@@ -27,6 +27,12 @@ router.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'Invalid credentials.' });
   }
 
+  // After finding user and before sending response
+  req.session.userId = user._id;
+  req.session.role = user.role;
+  req.session.name = user.name;
+  // Add any other info you need
+
   // Authenticated: return user info (no password/token)
   const { token: userToken, ...userWithoutToken } = user.toObject();
   res.json({ success: true, user: userWithoutToken });
@@ -56,6 +62,25 @@ router.post('/create-user', async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
+});
+
+function requireAuth(req, res, next) {
+  if (req.session && req.session.userId) {
+    return next();
+  }
+  res.status(401).json({ error: 'Unauthorized' });
+}
+
+// Example usage:
+router.get('/protected-data', requireAuth, async (req, res) => {
+  // Only accessible if logged in
+  res.json({ data: 'Secret data' });
+});
+
+router.post('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.json({ success: true });
+  });
 });
 
 module.exports = router;

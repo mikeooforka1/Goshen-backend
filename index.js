@@ -3,13 +3,19 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const session = require('express-session');
 
 const app = express();
 const PORT = 5000;
 
 app.use(bodyParser.json({ limit: '20mb' }));
 app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
-app.use(cors());
+app.use(cors({
+  origin: 'https://goshen-prinath-academy.vercel.app', // your deployed frontend
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGODB_URI, { useNewUrlParser: true, useUnifiedTopology: true })
@@ -43,6 +49,18 @@ app.use('/api/results', resultsRoutes);
 // app.use('/api/existingteacherregistration', existingTeacherRegistrationRoutes);
 
 // Remove in-memory storage and profile/registration endpoints if using MongoDB for all user data
+
+app.use(session({
+  secret: 'your_super_secret_key', // Change this to a strong secret!
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 30 * 60 * 1000, // 30 minutes
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production', // Use HTTPS in production
+    sameSite: 'lax'
+  }
+}));
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
