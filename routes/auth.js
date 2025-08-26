@@ -1,0 +1,61 @@
+const express = require('express');
+const User = require('../models/User');
+const router = express.Router();
+
+// Login: name, className, role, token, term
+router.post('/login', async (req, res) => {
+  // Trim all string inputs to avoid extra space issues
+  const name = req.body.name ? req.body.name.trim() : '';
+  const className = req.body.className ? req.body.className.trim() : '';
+  const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
+  const token = req.body.token ? req.body.token.trim() : '';
+  const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
+
+  // Only allow student and teacher roles
+  if (!['student', 'teacher'].includes(role)) {
+    return res.status(400).json({ error: 'Invalid role.' });
+  }
+
+  // Only allow valid terms
+  if (!['first', 'second', 'third'].includes(term)) {
+    return res.status(400).json({ error: 'Invalid term.' });
+  }
+
+  // Find user by trimmed name, className, role, token, and term
+  const user = await User.findOne({ name, className, role, token, term });
+  if (!user) {
+    return res.status(400).json({ error: 'Invalid credentials.' });
+  }
+
+  // Authenticated: return user info (no password/token)
+  const { token: userToken, ...userWithoutToken } = user.toObject();
+  res.json({ success: true, user: userWithoutToken });
+});
+
+// (Optional) Admin-only route to create users directly in DB
+router.post('/create-user', async (req, res) => {
+  // Trim all string inputs to avoid extra space issues
+  const name = req.body.name ? req.body.name.trim() : '';
+  const className = req.body.className ? req.body.className.trim() : '';
+  const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
+  const token = req.body.token ? req.body.token.trim() : '';
+  const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
+  const photo = req.body.photo;
+
+  if (!['student', 'teacher'].includes(role)) {
+    return res.status(400).json({ error: 'Role must be student or teacher.' });
+  }
+
+  if (!['first', 'second', 'third'].includes(term)) {
+    return res.status(400).json({ error: 'Term must be first, second, or third.' });
+  }
+
+  try {
+    const user = await User.create({ name, role, className, token, term, photo });
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+module.exports = router;
