@@ -114,7 +114,7 @@ router.post('/publish', async (req, res) => {
   }
 });
 
-// Get all published exams for student (by class, term, and schedule)
+// Get all published exams for student (by class, term)
 router.get('/published', async (req, res) => {
   console.log('[GET] /api/exams/published', req.query);
   try {
@@ -305,7 +305,8 @@ router.get('/categorized-exams', async (req, res) => {
         taken.push(exam);
       } else if (now > endDate) {
         missed.push(exam);
-      } else if (now >= startDate && now <= endDate) {
+      } else {
+        // Show all published exams that are not taken or missed as pending
         pending.push(exam);
       }
     });
