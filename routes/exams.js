@@ -47,6 +47,31 @@ const studentExamSubmissionSchema = new mongoose.Schema({
 
 const StudentExamSubmission = mongoose.model('StudentExamSubmission', studentExamSubmissionSchema);
 
+// IP Whitelist
+const ALLOWED_IPS = [
+  "105.113.36.145", // Your public IP
+  // Add more public IPs if needed
+];
+
+// Middleware to check IP whitelist
+router.use((req, res, next) => {
+  // Get client IP (Express may set it in different places)
+  const ip =
+    req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+    req.connection.remoteAddress ||
+    req.socket.remoteAddress ||
+    req.ip;
+
+  // Remove IPv6 prefix if present
+  const cleanIp = ip.replace(/^.*:/, "");
+
+  if (!ALLOWED_IPS.includes(cleanIp)) {
+    console.log(`Blocked IP: ${cleanIp}`);
+    return res.status(403).json({ error: "Access denied: Unauthorized access." });
+  }
+  next();
+});
+
 // Get all exams created by a specific teacher
 router.get('/teacher', async (req, res) => {
   console.log('[GET] /api/exams/teacher', req.query);
