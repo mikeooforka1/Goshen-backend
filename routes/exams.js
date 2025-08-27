@@ -55,7 +55,6 @@ const ALLOWED_IPS = [
 
 // Middleware to check IP whitelist
 router.use((req, res, next) => {
-  // Get client IP (Express may set it in different places)
   const ip =
     req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
     req.connection.remoteAddress ||
@@ -65,12 +64,21 @@ router.use((req, res, next) => {
   // Remove IPv6 prefix if present
   const cleanIp = ip.replace(/^.*:/, "");
 
-  console.log('Client IP:', ip, 'Clean IP:', cleanIp);
+  // Log all relevant info for debugging
+  console.log('--- IP Whitelist Debug ---');
+  console.log('Raw IP:', ip);
+  console.log('Clean IP:', cleanIp);
+  console.log('x-forwarded-for:', req.headers["x-forwarded-for"]);
+  console.log('remoteAddress:', req.connection.remoteAddress);
+  console.log('socket.remoteAddress:', req.socket.remoteAddress);
+  console.log('req.ip:', req.ip);
+  console.log('Allowed IPs:', ALLOWED_IPS);
 
   if (!ALLOWED_IPS.includes(cleanIp)) {
-    console.log(`Blocked IP: ${cleanIp}`);
-    return res.status(403).json({ error: "Access denied: Unauthorized access." });
+    console.log(`Blocked IP: ${cleanIp} (not in whitelist)`);
+    return res.status(403).json({ error: "Access denied: Unauthorized IP address.", yourIp: cleanIp });
   }
+  console.log(`Allowed IP: ${cleanIp}`);
   next();
 });
 
@@ -363,6 +371,57 @@ router.get('/submitted-by-student', async (req, res) => {
   } catch (err) {
     console.error('Error in /submitted-by-student:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Save exam progress draft (student exits exam)
+router.post('/save-progress', async (req, res) => {
+  try {
+    const {
+      examId,
+      studentId,
+      answers,
+      questions,
+      flaggedQuestions,
+      timeSpent,
+      photo,
+      term
+    } = req.body;
+
+    // Upsert draft (not final submission)
+    const draft = await StudentExamSubmission.findOneAndUpdate(
+      { examId, studentId },
+      {
+        examId,
+        studentId,
+        answers,
+        questions,
+        flaggedQuestions,
+        timeSpent,
+        photo,
+        term,
+        submittedAt: null // Not submitted yet
+      },
+      { upsert: true, new: true }
+    );
+    res.json({ success: true, draft });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Finalize draft as submission
+router.post('/finalize-progress', async (req, res) => {
+  try {
+    const { examId, studentId } = req.body;
+    const draft = await StudentExamSubmission.findOne({ examId, studentId, submittedAt: null });
+    if (!draft) return res.status(404).json({ error: 'No draft found.' });
+
+    draft.submittedAt = new Date();
+    await draft.save();
+    res.json({ success: true, message: 'Draft finalized as submission.', submission: draft });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 
