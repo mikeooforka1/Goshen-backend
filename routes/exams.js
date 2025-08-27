@@ -47,41 +47,6 @@ const studentExamSubmissionSchema = new mongoose.Schema({
 
 const StudentExamSubmission = mongoose.model('StudentExamSubmission', studentExamSubmissionSchema);
 
-// IP Whitelist
-const ALLOWED_IPS = [
-  "105.113.36.145", // Your public IP
-  // Add more public IPs if needed
-];
-
-// Middleware to check IP whitelist
-router.use((req, res, next) => {
-  const ip =
-    req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
-    req.connection.remoteAddress ||
-    req.socket.remoteAddress ||
-    req.ip;
-
-  // Remove IPv6 prefix if present
-  const cleanIp = ip.replace(/^.*:/, "");
-
-  // Log all relevant info for debugging
-  console.log('--- IP Whitelist Debug ---');
-  console.log('Raw IP:', ip);
-  console.log('Clean IP:', cleanIp);
-  console.log('x-forwarded-for:', req.headers["x-forwarded-for"]);
-  console.log('remoteAddress:', req.connection.remoteAddress);
-  console.log('socket.remoteAddress:', req.socket.remoteAddress);
-  console.log('req.ip:', req.ip);
-  console.log('Allowed IPs:', ALLOWED_IPS);
-
-  if (!ALLOWED_IPS.includes(cleanIp)) {
-    console.log(`Blocked IP: ${cleanIp} (not in whitelist)`);
-    return res.status(403).json({ error: "Access denied: Unauthorized IP address.", yourIp: cleanIp });
-  }
-  console.log(`Allowed IP: ${cleanIp}`);
-  next();
-});
-
 // Get all exams created by a specific teacher
 router.get('/teacher', async (req, res) => {
   console.log('[GET] /api/exams/teacher', req.query);
