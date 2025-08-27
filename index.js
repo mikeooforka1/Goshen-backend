@@ -4,9 +4,26 @@ const bodyParser = require('body-parser');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const session = require('express-session');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const mongoSanitize = require('express-mongo-sanitize');
+const xss = require('xss-clean');
 
 const app = express();
 const PORT = 5000;
+
+// Security middlewares
+app.use(helmet()); // Sets secure HTTP headers
+app.use(mongoSanitize()); // Prevents MongoDB operator injection
+app.use(xss()); // Prevents XSS attacks
+
+// Rate limiting: max 100 requests per 15 minutes per IP
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: 'Too many requests from this IP, please try again later.'
+});
+app.use(limiter);
 
 // Parse JSON and URL-encoded bodies
 app.use(bodyParser.json({ limit: '20mb' }));
@@ -41,7 +58,7 @@ app.use(session({
   }
 }));
 
-// Import and use routes with console logs for verification
+// Import and use routes
 const authRoute = require('./routes/auth');
 const userRoute = require('./routes/user');
 const announcementsRoute = require('./routes/announcements');
@@ -49,23 +66,12 @@ const questionBankRoute = require('./routes/question-bank');
 const examsRoute = require('./routes/exams');
 const resultsRoute = require('./routes/results');
 
-console.log('Registering routes:');
-console.log('/api/auth');
-console.log('/api/user');
-console.log('/api/announcements');
-console.log('/api/question-bank');
-console.log('/api/exams');
-console.log('/api/results');
-
 app.use('/api/auth', authRoute);
 app.use('/api/user', userRoute);
 app.use('/api/announcements', announcementsRoute);
 app.use('/api/question-bank', questionBankRoute);
 app.use('/api/exams', examsRoute);
 app.use('/api/results', resultsRoute);
-
-// Example: log model imports (if you want to verify models are loaded)
-
 
 // Global error handler for robustness
 app.use((err, req, res, next) => {

@@ -1,53 +1,74 @@
 const express = require('express');
 const User = require('../models/User');
 const router = express.Router();
+const rateLimit = require('express-rate-limit');
+const mongoSanitize = require('express-mongo-sanitize');
+const xss = require('xss-clean');
+
+// Apply input sanitization
+router.use(mongoSanitize());
+router.use(xss());
+
+// Rate limiting for auth routes (max 10 requests per minute per IP)
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10,
+  message: 'Too many login attempts. Please try again in a minute.'
+});
+router.use('/login', authLimiter);
 
 // Login: name, className, role, token, term
 router.post('/login', async (req, res) => {
   console.log('[POST] /api/auth/login', req.body);
   try {
+    // Validate input types
+    if (
+      typeof req.body.name !== 'string' ||
+      typeof req.body.className !== 'string' ||
+      typeof req.body.role !== 'string' ||
+      typeof req.body.token !== 'string' ||
+      typeof req.body.term !== 'string'
+    ) {
+      return res.status(400).json({ error: 'Invalid input.' });
+    }
+
     // Trim all string inputs to avoid extra space issues
-    const name = req.body.name ? req.body.name.trim() : '';
-    const className = req.body.className ? req.body.className.trim() : '';
-    const role = req.body.role ? req.body.role.trim().toLowerCase() : '';
-    const token = req.body.token ? req.body.token.trim() : '';
-    const term = req.body.term ? req.body.term.trim().toLowerCase() : '';
+    const name = req.body.name.trim();
+    const className = req.body.className.trim();
+    const role = req.body.role.trim().toLowerCase();
+    const token = req.body.token.trim();
+    const term = req.body.term.trim().toLowerCase();
 
     // Only allow student and teacher roles
     if (!['student', 'teacher'].includes(role)) {
-      console.log('Invalid role:', role);
       return res.status(400).json({ error: 'Invalid role.' });
     }
 
     // Only allow valid terms
     if (!['first', 'second', 'third'].includes(term)) {
-      console.log('Invalid term:', term);
       return res.status(400).json({ error: 'Invalid term.' });
     }
 
     // Find user by trimmed name, className, role, token, and term
     const user = await User.findOne({ name, className, role, token, term });
     if (!user) {
-      console.log('Invalid credentials for:', { name, className, role, token, term });
+      // Do not reveal which field was wrong
       return res.status(400).json({ error: 'Invalid credentials.' });
     }
 
     // After finding user and before sending response
     if (!req.session) {
-      console.error('Session middleware not initialized!');
       return res.status(500).json({ error: 'Session not available.' });
     }
     req.session.userId = user._id;
     req.session.role = user.role;
     req.session.name = user.name;
-    // Add any other info you need
 
     // Authenticated: return user info (no password/token)
     const { token: userToken, ...userWithoutToken } = user.toObject();
-    console.log('User authenticated:', userWithoutToken._id);
     res.json({ success: true, user: userWithoutToken });
   } catch (err) {
-    console.error('Error in /login:', err);
+    // Hide error details from client
     res.status(500).json({ error: 'Internal server error.' });
   }
 });
