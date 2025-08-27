@@ -79,6 +79,15 @@ router.post('/publish', async (req, res) => {
       return res.status(400).json({ error: 'Class is required to publish the exam.' });
     }
     examData.status = 'published';
+
+    // Convert startDate and endDate to ISO string with timezone if present
+    if (examData.startDate) {
+      examData.startDate = new Date(examData.startDate).toISOString();
+    }
+    if (examData.endDate) {
+      examData.endDate = new Date(examData.endDate).toISOString();
+    }
+
     const exam = new Exam(examData);
     await exam.save();
     console.log('Exam published:', exam._id);
@@ -162,6 +171,15 @@ router.post('/save-draft', async (req, res) => {
   try {
     const examData = req.body;
     examData.status = 'draft';
+
+    // Convert startDate and endDate to ISO string with timezone if present
+    if (examData.startDate) {
+      examData.startDate = new Date(examData.startDate).toISOString();
+    }
+    if (examData.endDate) {
+      examData.endDate = new Date(examData.endDate).toISOString();
+    }
+
     let exam;
     if (examData._id) {
       exam = await Exam.findByIdAndUpdate(
