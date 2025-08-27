@@ -65,6 +65,8 @@ router.use((req, res, next) => {
   // Remove IPv6 prefix if present
   const cleanIp = ip.replace(/^.*:/, "");
 
+  console.log('Client IP:', ip, 'Clean IP:', cleanIp);
+
   if (!ALLOWED_IPS.includes(cleanIp)) {
     console.log(`Blocked IP: ${cleanIp}`);
     return res.status(403).json({ error: "Access denied: Unauthorized access." });
