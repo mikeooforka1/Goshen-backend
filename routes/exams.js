@@ -275,12 +275,13 @@ router.get('/categorized-exams', async (req, res) => {
       return res.status(400).json({ error: 'class and studentId are required.' });
     }
     const now = new Date();
+    // Find all published and cancelled exams for the student's class and term
     const exams = await Exam.find({
       class: className,
       term,
-      status: 'published'
+      status: { $in: ['published', 'cancelled'] }
     }).sort({ startDate: 1 });
-    console.log('Published exams for categorization:', exams.length);
+    console.log('Exams for categorization:', exams.length);
 
     const submissions = await StudentExamSubmission.find({ studentId });
     const takenExamIds = submissions.map(sub => sub.examId.toString());
@@ -288,13 +289,16 @@ router.get('/categorized-exams', async (req, res) => {
     const pending = [];
     const taken = [];
     const missed = [];
+    const cancelled = []; // <-- Add cancelled array
 
     exams.forEach(exam => {
       const examIdStr = exam._id.toString();
       const startDate = new Date(exam.startDate);
       const endDate = new Date(exam.endDate);
 
-      if (takenExamIds.includes(examIdStr)) {
+      if (exam.status === 'cancelled') {
+        cancelled.push(exam); // <-- Add cancelled exams
+      } else if (takenExamIds.includes(examIdStr)) {
         taken.push(exam);
       } else if (now > endDate) {
         missed.push(exam);
@@ -307,10 +311,11 @@ router.get('/categorized-exams', async (req, res) => {
     console.log('Categorized exams:', {
       pending: pending.length,
       taken: taken.length,
-      missed: missed.length
+      missed: missed.length,
+      cancelled: cancelled.length // <-- Log cancelled count
     });
 
-    res.json({ pending, taken, missed });
+    res.json({ pending, taken, missed, cancelled }); // <-- Return cancelled array
   } catch (err) {
     console.error('Error in /categorized-exams:', err);
     res.status(500).json({ error: err.message });
@@ -405,6 +410,31 @@ router.post('/finalize-progress', async (req, res) => {
     res.json({ success: true, message: 'Draft finalized as submission.', submission: draft });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Cancel a published exam (teacher)
+router.post('/cancel', async (req, res) => {
+  console.log('[POST] /api/exams/cancel', req.body);
+  try {
+    const { examId } = req.body;
+    if (!examId || !mongoose.Types.ObjectId.isValid(examId)) {
+      return res.status(400).json({ error: 'Valid examId is required.' });
+    }
+    const exam = await Exam.findById(examId);
+    if (!exam) {
+      return res.status(404).json({ error: 'Exam not found.' });
+    }
+    if (exam.status !== 'published') {
+      return res.status(400).json({ error: 'Only published exams can be cancelled.' });
+    }
+    exam.status = 'cancelled';
+    await exam.save();
+    console.log('Exam cancelled:', exam._id);
+    res.json({ success: true, exam });
+  } catch (err) {
+    console.error('Error in /cancel:', err);
+    res.status(500).json({ error: err.message });
   }
 });
 

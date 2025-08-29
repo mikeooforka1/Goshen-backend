@@ -31,7 +31,10 @@ app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
 
 // Robust CORS setup for real-time API requests from frontend
 app.use(cors({
-  origin: 'https://goshen-prinath-academy.vercel.app', // your deployed frontend
+  origin: [
+    'https://goshen-prinath-academy.vercel.app', // deployed frontend
+    'http://localhost:3000' // local frontend for development
+  ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
