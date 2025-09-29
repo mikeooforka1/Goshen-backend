@@ -10,7 +10,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 
 const app = express();
-const PORT = 5000;
+const PORT = 5001;
 
 // Security middlewares
 app.use(helmet()); // Sets secure HTTP headers
@@ -32,7 +32,7 @@ app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
 // Robust CORS setup for real-time API requests from frontend
 app.use(cors({
   origin: [
-    'https://goshen-prinath-academy.vercel.app', // deployed frontend
+    'https://goshenacademy.site', // deployed frontend
     'http://localhost:3000' // local frontend for development
   ],
   credentials: true,
