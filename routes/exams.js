@@ -2,6 +2,15 @@ const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
 
+// Question Schema (for reference)
+const questionSchema = new mongoose.Schema({
+  type: { type: String, required: true }, // e.g., 'multiple-choice'
+  question: { type: String, required: true },
+  options: [String], // for multiple-choice
+  correctAnswer: String, // <-- Add this field
+  // ...other fields as needed
+}, { _id: false });
+
 // Exam Schema
 const examSchema = new mongoose.Schema({
   title: String,
@@ -23,7 +32,7 @@ const examSchema = new mongoose.Schema({
   disableCopyPaste: Boolean,
   fullscreenMode: Boolean,
   maxTabSwitchWarnings: Number,
-  questions: [Object], // Array of question objects
+  questions: [questionSchema], // <-- Use questionSchema for robust validation
   status: { type: String, default: 'draft' }, // 'draft', 'published', 'scheduled'
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher' },
   photo: String // for base64 or URL
@@ -86,6 +95,14 @@ router.post('/publish', async (req, res) => {
     }
     if (examData.endDate) {
       examData.endDate = new Date(examData.endDate).toISOString();
+    }
+
+    if (typeof examData.questions === 'string') {
+      try {
+        examData.questions = JSON.parse(examData.questions);
+      } catch (e) {
+        return res.status(400).json({ error: 'Questions format is invalid JSON.' });
+      }
     }
 
     const exam = new Exam(examData);
@@ -178,6 +195,14 @@ router.post('/save-draft', async (req, res) => {
     }
     if (examData.endDate) {
       examData.endDate = new Date(examData.endDate).toISOString();
+    }
+
+    if (typeof examData.questions === 'string') {
+      try {
+        examData.questions = JSON.parse(examData.questions);
+      } catch (e) {
+        return res.status(400).json({ error: 'Questions format is invalid JSON.' });
+      }
     }
 
     let exam;

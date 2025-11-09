@@ -24,23 +24,22 @@ router.post('/login', async (req, res) => {
     // Validate input types
     if (
       typeof req.body.name !== 'string' ||
-      typeof req.body.className !== 'string' ||
       typeof req.body.role !== 'string' ||
       typeof req.body.token !== 'string' ||
-      typeof req.body.term !== 'string'
+      typeof req.body.term !== 'string' ||
+      (req.body.role !== 'admin' && typeof req.body.className !== 'string') // className only required for non-admin
     ) {
       return res.status(400).json({ error: 'Invalid input.' });
     }
 
-    // Trim all string inputs to avoid extra space issues
     const name = req.body.name.trim();
-    const className = req.body.className.trim();
     const role = req.body.role.trim().toLowerCase();
     const token = req.body.token.trim();
     const term = req.body.term.trim().toLowerCase();
+    const classNameInput = req.body.className ? req.body.className.trim() : '';
 
-    // Only allow student and teacher roles
-    if (!['student', 'teacher'].includes(role)) {
+    // Allow student, teacher, and admin roles
+    if (!['student', 'teacher', 'admin'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role.' });
     }
 
@@ -49,10 +48,27 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Invalid term.' });
     }
 
-    // Find user by trimmed name, className, role, token, and term
-    const user = await User.findOne({ name, className, role, token, term });
+    let user;
+    if (role === 'admin') {
+      // Admin login: ignore className in query
+      user = await User.findOne({
+        name,
+        role,
+        token,
+        term
+      });
+    } else {
+      // Student/teacher login: match className case-insensitively
+      user = await User.findOne({
+        name,
+        role,
+        token,
+        term,
+        className: { $regex: `^${classNameInput}$`, $options: 'i' }
+      });
+    }
+
     if (!user) {
-      // Do not reveal which field was wrong
       return res.status(400).json({ error: 'Invalid credentials.' });
     }
 

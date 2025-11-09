@@ -8,9 +8,10 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
+const path = require('path'); // <-- Added path import
 
 const app = express();
-const PORT = 5001;
+const PORT = 5000;
 
 // Security middlewares
 app.use(helmet()); // Sets secure HTTP headers
@@ -33,13 +34,30 @@ app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
 app.use(cors({
   origin: [
     'https://goshenacademy.site', // deployed frontend
-    'http://localhost:3000' // local frontend for development
+    'http://localhost:3001' // local frontend for development
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   preflightContinue: false,
   optionsSuccessStatus: 204
+}));
+
+
+// Serve uploads as static files with CORS for both local and deployed frontend
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  setHeaders: (res, filePath) => {
+    const allowedOrigins = [
+      'http://localhost:3001',
+      'https://goshenacademy.site'
+    ];
+    const origin = res.req.headers.origin;
+    if (allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
+    console.log('[Static setHeaders] Set headers for file:', filePath);
+  }
 }));
 
 // Connect to MongoDB
@@ -68,6 +86,7 @@ const announcementsRoute = require('./routes/announcements');
 const questionBankRoute = require('./routes/question-bank');
 const examsRoute = require('./routes/exams');
 const resultsRoute = require('./routes/results');
+const addRoutes = require('./routes/add');
 
 app.use('/api/auth', authRoute);
 app.use('/api/user', userRoute);
@@ -75,6 +94,7 @@ app.use('/api/announcements', announcementsRoute);
 app.use('/api/question-bank', questionBankRoute);
 app.use('/api/exams', examsRoute);
 app.use('/api/results', resultsRoute);
+app.use('/api/add', addRoutes);
 
 // Global error handler for robustness
 app.use((err, req, res, next) => {
