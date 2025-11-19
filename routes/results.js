@@ -209,9 +209,11 @@ router.post('/save-all', async (req, res) => {
 // Get all subjects for a student (returns unique subjects from their results)
 router.get('/student/subjects/:studentId', async (req, res) => {
   try {
-    const subjects = await Result.distinct('subject', { studentId: req.params.studentId });
+    const studentObjectId = mongoose.Types.ObjectId(req.params.studentId);
+    const subjects = await Result.distinct('subject', { studentId: studentObjectId });
     res.json(subjects);
   } catch (err) {
+    console.error('Error fetching subjects:', err);
     res.status(500).json({ error: err.message });
   }
 });
