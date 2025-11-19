@@ -88,6 +88,10 @@ router.post('/set-meta', async (req, res) => {
 // Get all results for a student for a term/section
 router.get('/student/:studentId/:term', async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
+      return res.status(400).json({ error: 'Invalid studentId' });
+    }
+
     const results = await Result.find({ studentId: req.params.studentId, term: req.params.term });
     res.json(results);
   } catch (err) {
@@ -98,6 +102,10 @@ router.get('/student/:studentId/:term', async (req, res) => {
 // Get all results for a student for a term/section and className (case-insensitive)
 router.get('/student/:studentId/:term/:className', async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
+      return res.status(400).json({ error: 'Invalid studentId' });
+    }
+
     const results = await Result.find({
       studentId: req.params.studentId,
       term: req.params.term,
@@ -133,26 +141,24 @@ router.post('/save-all', async (req, res) => {
       ...rest
     } = req.body;
 
-    // Save main result (Overall, meta, key ratings, etc.)
-    const mainUpdate = {
+    // Save "Overall" result document (includes meta, key ratings, comments, etc.)
+    const overallUpdate = {
       teacherId,
       ...rest,
       date: new Date()
     };
-    Object.keys(mainUpdate).forEach(key => {
-      if (mainUpdate[key] === undefined) delete mainUpdate[key];
+    Object.keys(overallUpdate).forEach(key => {
+      if (overallUpdate[key] === undefined) delete overallUpdate[key];
     });
 
-    // Save "Overall" result document
     await Result.findOneAndUpdate(
       { studentId, className, term, subject: 'Overall' },
-      mainUpdate,
+      overallUpdate,
       { upsert: true, new: true }
     );
 
     // Save subject scores (project/cat/exam/min/max/grade/remark)
     for (const subject of subjects) {
-      // Gather all possible fields for this subject
       const subjectUpdate = {
         teacherId,
         className,
@@ -209,11 +215,44 @@ router.post('/save-all', async (req, res) => {
 // Get all subjects for a student (returns unique subjects from their results)
 router.get('/student/subjects/:studentId', async (req, res) => {
   try {
-    const studentObjectId = mongoose.Types.ObjectId(req.params.studentId);
-    const subjects = await Result.distinct('subject', { studentId: studentObjectId });
+    // Remove ObjectId validation and conversion
+    const subjects = await Result.distinct('subject', { studentId: req.params.studentId });
     res.json(subjects);
   } catch (err) {
-    console.error('Error fetching subjects:', err);
+    console.error('Error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// New route to save each subject's scores individually
+router.post('/save-subject-scores', async (req, res) => {
+  try {
+    const { studentId, teacherId, className, term, subjects } = req.body;
+
+    // Save each subject's scores
+    for (const subject of subjects) {
+      await Result.create({
+        studentId,
+        teacherId,
+        className,
+        term,
+        subject,
+        project: req.body[`${subject}_project`],
+        cat1: req.body[`${subject}_cat1`],
+        cat2: req.body[`${subject}_cat2`],
+        exam: req.body[`${subject}_exam`],
+        maxScore: req.body[`${subject}_maxScore`],
+        minScore: req.body[`${subject}_minScore`],
+        grade: req.body[`${subject}_grade`],
+        remark: req.body[`${subject}_remark`],
+      });
+    }
+
+    // Save key ratings and comments
+    // Save overall result and meta fields as you already do
+
+    res.json({ success: true });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

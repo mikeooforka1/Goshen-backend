@@ -97,10 +97,16 @@ app.use('/api/results', resultsRoute);
 app.use('/api/add', addRoutes);
 app.use('/api/student', studentRoutes);
 
+// Log incoming requests
+app.use((req, res, next) => {
+  console.log('Incoming request:', req.method, req.url);
+  next();
+});
+
 // Global error handler for robustness
 app.use((err, req, res, next) => {
   console.error('Global error:', err);
-  res.status(500).json({ error: 'Internal server error.' });
+  res.status(500).json({ error: err.message, stack: err.stack });
 });
 
 app.listen(PORT, () => {
