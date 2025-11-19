@@ -207,6 +207,7 @@ router.post('/save-draft', async (req, res) => {
 
     let exam;
     if (examData._id) {
+      // Update by _id if present
       exam = await Exam.findByIdAndUpdate(
         examData._id,
         { $set: examData },
@@ -214,9 +215,13 @@ router.post('/save-draft', async (req, res) => {
       );
       console.log('Draft updated:', exam._id);
     } else {
-      exam = new Exam(examData);
-      await exam.save();
-      console.log('Draft created:', exam._id);
+      // Auto-save: upsert by createdBy + title (or other unique fields)
+      exam = await Exam.findOneAndUpdate(
+        { createdBy: examData.createdBy, title: examData.title, status: 'draft' },
+        { $set: examData },
+        { new: true, upsert: true }
+      );
+      console.log('Auto-saved draft:', exam._id);
     }
     res.json({ success: true, exam });
   } catch (err) {
@@ -459,6 +464,26 @@ router.post('/cancel', async (req, res) => {
     res.json({ success: true, exam });
   } catch (err) {
     console.error('Error in /cancel:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET draft exam for a teacher, class, and term
+router.get('/draft', async (req, res) => {
+  const { teacherId, class: className, term } = req.query;
+  if (!teacherId || !className || !term) {
+    return res.status(400).json({ error: 'Missing teacherId, class, or term' });
+  }
+  try {
+    const draft = await Exam.findOne({
+      createdBy: teacherId,
+      class: className,
+      term,
+      status: 'draft'
+    }).sort({ updatedAt: -1 }); // Get the latest draft
+    if (!draft) return res.json({});
+    res.json(draft);
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

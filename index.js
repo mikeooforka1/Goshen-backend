@@ -18,6 +18,19 @@ app.use(helmet()); // Sets secure HTTP headers
 app.use(mongoSanitize()); // Prevents MongoDB operator injection
 app.use(xss()); // Prevents XSS attacks
 
+// Robust CORS setup for real-time API requests from frontend
+app.use(cors({
+  origin: [
+    'https://goshenacademy.site', // deployed frontend
+    'http://localhost:3000' // local frontend for development
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  preflightContinue: false,
+  optionsSuccessStatus: 204
+}));
+
 // Rate limiting: max 100 requests per 15 minutes per IP
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -30,25 +43,11 @@ app.use(limiter);
 app.use(bodyParser.json({ limit: '20mb' }));
 app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
 
-// Robust CORS setup for real-time API requests from frontend
-app.use(cors({
-  origin: [
-    'https://goshenacademy.site', // deployed frontend
-    'http://localhost:3001' // local frontend for development
-  ],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  preflightContinue: false,
-  optionsSuccessStatus: 204
-}));
-
-
 // Serve uploads as static files with CORS for both local and deployed frontend
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
   setHeaders: (res, filePath) => {
     const allowedOrigins = [
-      'http://localhost:3001',
+      'http://localhost:3000',
       'https://goshenacademy.site'
     ];
     const origin = res.req.headers.origin;
@@ -87,6 +86,7 @@ const questionBankRoute = require('./routes/question-bank');
 const examsRoute = require('./routes/exams');
 const resultsRoute = require('./routes/results');
 const addRoutes = require('./routes/add');
+const studentRoutes = require('./routes/student');
 
 app.use('/api/auth', authRoute);
 app.use('/api/user', userRoute);
@@ -95,6 +95,7 @@ app.use('/api/question-bank', questionBankRoute);
 app.use('/api/exams', examsRoute);
 app.use('/api/results', resultsRoute);
 app.use('/api/add', addRoutes);
+app.use('/api/student', studentRoutes);
 
 // Global error handler for robustness
 app.use((err, req, res, next) => {
