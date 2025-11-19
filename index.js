@@ -22,6 +22,7 @@ app.use(xss()); // Prevents XSS attacks
 app.use(cors({
   origin: [
     'https://goshenacademy.site', // deployed frontend
+    'https://www.goshenacademy.site',
     'http://localhost:3000' // local frontend for development
   ],
   credentials: true,
