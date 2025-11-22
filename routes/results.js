@@ -108,8 +108,10 @@ router.get('/student/:studentId/:term', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
       return res.status(400).json({ error: 'Invalid studentId' });
     }
+    const filter = { studentId: req.params.studentId, term: req.params.term };
+    if (req.query.pushed === 'true') filter.pushed = true;
 
-    const results = await Result.find({ studentId: req.params.studentId, term: req.params.term });
+    const results = await Result.find(filter);
     res.json(results);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -122,12 +124,14 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
       return res.status(400).json({ error: 'Invalid studentId' });
     }
-
-    const results = await Result.find({
+    const filter = {
       studentId: req.params.studentId,
       term: req.params.term,
       className: { $regex: new RegExp(`^${req.params.className}$`, 'i') }
-    });
+    };
+    if (req.query.pushed === 'true') filter.pushed = true;
+
+    const results = await Result.find(filter);
     res.json(results);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -159,16 +163,16 @@ router.post('/save-all', async (req, res) => {
       ...rest
     } = req.body;
 
-    // If pushed is true, mark as pushed, else leave as draft
-    const isPushed = pushed === true;
+    // Only set pushed if explicitly provided
+    const updatePushed = typeof pushed === 'boolean';
 
     // Save "Overall" result document (includes meta, key ratings, comments, etc.)
     const overallUpdate = {
       teacherId,
       ...rest,
       date: new Date(),
-      pushed: isPushed
     };
+    if (updatePushed) overallUpdate.pushed = pushed;
     Object.keys(overallUpdate).forEach(key => {
       if (overallUpdate[key] === undefined) delete overallUpdate[key];
     });
@@ -202,8 +206,8 @@ router.post('/save-all', async (req, res) => {
         grade: rest[`${subject}_grade`],
         remark: rest[`${subject}_remark`],
         date: new Date(),
-        pushed: isPushed
       };
+      if (updatePushed) subjectUpdate.pushed = pushed;
       Object.keys(subjectUpdate).forEach(key => {
         if (subjectUpdate[key] === undefined) delete subjectUpdate[key];
       });
@@ -217,14 +221,15 @@ router.post('/save-all', async (req, res) => {
     // Save CA scores for each subject
     for (const subject of subjects) {
       if (caScores[subject] !== undefined && caScores[subject] !== '') {
+        const caUpdate = {
+          teacherId,
+          score: caScores[subject],
+          date: new Date(),
+        };
+        if (updatePushed) caUpdate.pushed = pushed;
         await Result.findOneAndUpdate(
           { studentId, className, term, subject: `${subject} C/A` },
-          {
-            teacherId,
-            score: caScores[subject],
-            date: new Date(),
-            pushed: isPushed
-          },
+          caUpdate,
           { upsert: true, new: true }
         );
       }
