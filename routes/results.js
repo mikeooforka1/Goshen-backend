@@ -47,7 +47,10 @@ const resultSchema = new mongoose.Schema({
   attentiveness: { type: Number },
   respect: { type: Number },
   attitude: { type: Number },
-  creativity: { type: Number }
+  creativity: { type: Number },
+
+  // Pushed status
+  pushed: { type: Boolean, default: false }
 });
 const Result = mongoose.model('Result', resultSchema);
 
@@ -57,7 +60,7 @@ router.post('/set', async (req, res) => {
     const { studentId, teacherId, className, term, subject, score, remarks } = req.body;
     const result = await Result.findOneAndUpdate(
       { studentId, className, term, subject },
-      { teacherId, score, remarks, date: new Date() },
+      { teacherId, score, remarks, date: new Date(), pushed: true },
       { upsert: true, new: true }
     );
     res.json({ success: true, result });
@@ -76,10 +79,24 @@ router.post('/set-meta', async (req, res) => {
     update[field] = value;
     const result = await Result.findOneAndUpdate(
       { studentId, className, term, subject: 'Overall' },
-      { teacherId, ...update, date: new Date() },
+      { teacherId, ...update, date: new Date(), pushed: true },
       { upsert: true, new: true }
     );
     res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Mark all results for a student as pushed (for "Push All" action)
+router.post('/mark-pushed', async (req, res) => {
+  try {
+    const { studentId, className, term } = req.body;
+    await Result.updateMany(
+      { studentId, className, term },
+      { $set: { pushed: true } }
+    );
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -137,15 +154,20 @@ router.post('/save-all', async (req, res) => {
       term,
       subjects = [],
       caScores = {},
+      pushed, // allow explicit push from frontend
       // All possible fields from the schema:
       ...rest
     } = req.body;
+
+    // If pushed is true, mark as pushed, else leave as draft
+    const isPushed = pushed === true;
 
     // Save "Overall" result document (includes meta, key ratings, comments, etc.)
     const overallUpdate = {
       teacherId,
       ...rest,
-      date: new Date()
+      date: new Date(),
+      pushed: isPushed
     };
     Object.keys(overallUpdate).forEach(key => {
       if (overallUpdate[key] === undefined) delete overallUpdate[key];
@@ -179,7 +201,8 @@ router.post('/save-all', async (req, res) => {
         minScore: rest[`${subject}_minScore`],
         grade: rest[`${subject}_grade`],
         remark: rest[`${subject}_remark`],
-        date: new Date()
+        date: new Date(),
+        pushed: isPushed
       };
       Object.keys(subjectUpdate).forEach(key => {
         if (subjectUpdate[key] === undefined) delete subjectUpdate[key];
@@ -199,7 +222,8 @@ router.post('/save-all', async (req, res) => {
           {
             teacherId,
             score: caScores[subject],
-            date: new Date()
+            date: new Date(),
+            pushed: isPushed
           },
           { upsert: true, new: true }
         );
