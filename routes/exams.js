@@ -4,10 +4,12 @@ const mongoose = require('mongoose');
 
 // Question Schema (for reference)
 const questionSchema = new mongoose.Schema({
-  type: { type: String, required: true }, // e.g., 'multiple-choice'
+  type: { type: String, required: true },
   question: { type: String, required: true },
-  options: [String], // for multiple-choice
-  correctAnswer: String, // <-- Add this field
+  options: [String],
+  correctAnswer: String,
+  image: String, // <-- for attached images
+  photo: String, // <-- for legacy/alternate field
   // ...other fields as needed
 }, { _id: false });
 
@@ -35,7 +37,8 @@ const examSchema = new mongoose.Schema({
   questions: [questionSchema], // <-- Use questionSchema for robust validation
   status: { type: String, default: 'draft' }, // 'draft', 'published', 'scheduled'
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher' },
-  photo: String // for base64 or URL
+  photo: String, // for base64 or URL
+  image: String // <-- Add image field
 }, { timestamps: true });
 
 const Exam = mongoose.model('Exam', examSchema);
@@ -104,6 +107,9 @@ router.post('/publish', async (req, res) => {
         return res.status(400).json({ error: 'Questions format is invalid JSON.' });
       }
     }
+
+    // Remove _id if present to avoid duplicate key error
+    if (examData._id) delete examData._id;
 
     const exam = new Exam(examData);
     await exam.save();

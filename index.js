@@ -5,7 +5,6 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const session = require('express-session');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 const path = require('path'); // <-- Added path import
@@ -31,14 +30,6 @@ app.use(cors({
   preflightContinue: false,
   optionsSuccessStatus: 204
 }));
-
-// Rate limiting: max 100 requests per 15 minutes per IP
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: 'Too many requests from this IP, please try again later.'
-});
-app.use(limiter);
 
 // Parse JSON and URL-encoded bodies
 app.use(bodyParser.json({ limit: '20mb' }));
