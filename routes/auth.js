@@ -32,7 +32,11 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Invalid input.' });
     }
 
-    const name = req.body.name.trim();
+    // Normalize name: remove spaces and lowercase
+    const normalize = str => str.replace(/\s+/g, '').toLowerCase();
+
+    const nameInput = req.body.name.trim();
+    const normalizedInputName = normalize(nameInput);
     const role = req.body.role.trim().toLowerCase();
     const token = req.body.token.trim();
     const term = req.body.term.trim().toLowerCase();
@@ -52,19 +56,20 @@ router.post('/login', async (req, res) => {
     if (role === 'admin') {
       // Admin login: ignore className in query
       user = await User.findOne({
-        name,
         role,
         token,
-        term
+        term,
+        // Use regex for name: remove spaces and ignore case
+        name: { $regex: `^\\s*${normalizedInputName.split('').join('\\s*')}\\s*$`, $options: 'i' }
       });
     } else {
       // Student/teacher login: match className case-insensitively
       user = await User.findOne({
-        name,
         role,
         token,
         term,
-        className: { $regex: `^${classNameInput}$`, $options: 'i' }
+        className: { $regex: `^${classNameInput}$`, $options: 'i' },
+        name: { $regex: `^\\s*${normalizedInputName.split('').join('\\s*')}\\s*$`, $options: 'i' }
       });
     }
 
@@ -82,6 +87,8 @@ router.post('/login', async (req, res) => {
 
     // Authenticated: return user info (no password/token)
     const { token: userToken, ...userWithoutToken } = user.toObject();
+    // Ensure name is always uppercase in the response
+    userWithoutToken.name = userWithoutToken.name ? userWithoutToken.name.toUpperCase() : '';
     res.json({ success: true, user: userWithoutToken });
   } catch (err) {
     // Hide error details from client
