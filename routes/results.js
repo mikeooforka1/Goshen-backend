@@ -243,7 +243,6 @@ router.post('/save-all', async (req, res) => {
       }
     }
 
-    // After upserting all subjects in the payload
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
