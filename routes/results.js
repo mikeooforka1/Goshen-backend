@@ -244,12 +244,15 @@ router.post('/save-all', async (req, res) => {
     }
 
     // After upserting all subjects in the payload
-    await Result.deleteMany({
-      studentId,
-      className,
-      term,
-      subject: { $nin: payload.subjects.concat(['Overall']) }
-    });
+    // Only delete if there are subjects in the tray
+    if (Array.isArray(payload.subjects) && payload.subjects.length > 0) {
+      await Result.deleteMany({
+        studentId,
+        className,
+        term,
+        subject: { $nin: payload.subjects.concat(['Overall']) }
+      });
+    }
 
     res.json({ success: true });
   } catch (err) {
