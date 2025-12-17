@@ -185,6 +185,14 @@ router.post('/save-all', async (req, res) => {
 
     // Save subject scores (project/cat/exam/min/max/grade/remark)
     for (const subject of subjects) {
+      console.log('Saving subject:', subject, {
+        exam: rest[`${subject}_exam`],
+        project: rest[`${subject}_project`],
+        cat1: rest[`${subject}_cat1`],
+        cat2: rest[`${subject}_cat2`],
+        grade: rest[`${subject}_grade`],
+        remark: rest[`${subject}_remark`],
+      });
       const subjectUpdate = {
         teacherId,
         className,
