@@ -199,20 +199,20 @@ router.post('/save-all', async (req, res) => {
         term,
         studentId,
         subject,
-        score: rest[`${subject}_exam`] || rest[`${subject}_score`] || rest[subject] || 0,
-        projectScore: rest[`${subject}_project`] || 0,
-        firstCatScore: rest[`${subject}_cat1`] || 0,
-        secondCatScore: rest[`${subject}_cat2`] || 0,
-        examScore: rest[`${subject}_exam`] || 0,
+        score: rest[`${subject}_exam`] ?? rest[`${subject}_score`] ?? rest[subject] ?? 0,
+        projectScore: rest[`${subject}_project`] ?? 0,
+        firstCatScore: rest[`${subject}_cat1`] ?? 0,
+        secondCatScore: rest[`${subject}_cat2`] ?? 0,
+        examScore: rest[`${subject}_exam`] ?? 0,
         totalScore:
-          (Number(rest[`${subject}_project`] || 0) +
-            Number(rest[`${subject}_cat1`] || 0) +
-            Number(rest[`${subject}_cat2`] || 0) +
-            Number(rest[`${subject}_exam`] || 0)),
-        maxScore: rest[`${subject}_maxScore`],
-        minScore: rest[`${subject}_minScore`],
-        grade: rest[`${subject}_grade`],
-        remark: rest[`${subject}_remark`],
+          (Number(rest[`${subject}_project`] ?? 0) +
+            Number(rest[`${subject}_cat1`] ?? 0) +
+            Number(rest[`${subject}_cat2`] ?? 0) +
+            Number(rest[`${subject}_exam`] ?? 0)),
+        maxScore: rest[`${subject}_maxScore`] ?? 0,
+        minScore: rest[`${subject}_minScore`] ?? 0,
+        grade: rest[`${subject}_grade`] ?? '',
+        remark: rest[`${subject}_remark`] ?? '',
         date: new Date(),
       };
       if (updatePushed) subjectUpdate.pushed = pushed;
