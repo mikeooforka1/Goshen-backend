@@ -243,6 +243,14 @@ router.post('/save-all', async (req, res) => {
       }
     }
 
+    // After upserting all subjects in the payload
+    await Result.deleteMany({
+      studentId,
+      className,
+      term,
+      subject: { $nin: payload.subjects.concat(['Overall']) }
+    });
+
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
