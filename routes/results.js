@@ -135,9 +135,15 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
       studentId: req.params.studentId,
       term: req.params.term,
       className: { $regex: new RegExp(`^${req.params.className}$`, 'i') },
-      deleted: { $ne: true } // <-- Ensures only non-deleted results
+      deleted: { $ne: true }
     };
     if (req.query.pushed === 'true') filter.pushed = true;
+
+    // Accept tray subjects as a comma-separated query param: ?subjects=Math,English
+    if (req.query.subjects) {
+      const allowedSubjects = req.query.subjects.split(',').map(s => s.trim());
+      filter.subject = { $in: allowedSubjects };
+    }
 
     const results = await Result.find(filter);
     res.json(results);
