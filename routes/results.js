@@ -139,12 +139,6 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
     };
     if (req.query.pushed === 'true') filter.pushed = true;
 
-    // Accept tray subjects as a comma-separated query param: ?subjects=Math,English
-    if (req.query.subjects) {
-      const allowedSubjects = req.query.subjects.split(',').map(s => s.trim());
-      filter.subject = { $in: allowedSubjects };
-    }
-
     const results = await Result.find(filter);
     res.json(results);
   } catch (err) {
