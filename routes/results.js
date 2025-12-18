@@ -163,6 +163,7 @@ router.get('/class/:className/:term', async (req, res) => {
 
 // Save all result fields for a student (full result object, supports autosave)
 router.post('/save-all', async (req, res) => {
+  console.log('Received payload:', req.body);
   try {
     const {
       studentId,
@@ -235,6 +236,7 @@ router.post('/save-all', async (req, res) => {
       Object.keys(subjectUpdate).forEach(key => {
         if (subjectUpdate[key] === undefined) delete subjectUpdate[key];
       });
+      console.log('Saving subjectUpdate:', subjectUpdate);
       await Result.findOneAndUpdate(
         { studentId, className, term, subject },
         subjectUpdate,
