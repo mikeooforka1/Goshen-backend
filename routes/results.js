@@ -318,4 +318,19 @@ router.post('/save-subject-scores', async (req, res) => {
   }
 });
 
+// In your backend (results.js)
+router.post('/delete-subject', async (req, res) => {
+  const { className, term, subject } = req.body;
+  await Result.updateMany(
+    {
+      className,
+      term,
+      subject,
+      deleted: { $ne: true }
+    },
+    { $set: { deleted: true } }
+  );
+  res.json({ success: true });
+});
+
 module.exports = router;
