@@ -114,7 +114,7 @@ router.get('/student/:studentId/:term', async (req, res) => {
     const filter = { 
       studentId: req.params.studentId, 
       term: req.params.term,
-      deleted: { $ne: true } // <-- Add this line
+      deleted: { $ne: true } // <-- Ensures only non-deleted results
     };
     if (req.query.pushed === 'true') filter.pushed = true;
 
@@ -131,12 +131,11 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
       return res.status(400).json({ error: 'Invalid studentId' });
     }
-    // For student results
     const filter = {
       studentId: req.params.studentId,
       term: req.params.term,
       className: { $regex: new RegExp(`^${req.params.className}$`, 'i') },
-      deleted: { $ne: true } // <-- Already present, keep it
+      deleted: { $ne: true } // <-- Ensures only non-deleted results
     };
     if (req.query.pushed === 'true') filter.pushed = true;
 
@@ -150,11 +149,12 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
 // Get all results for a class and term (for teacher overview)
 router.get('/class/:className/:term', async (req, res) => {
   try {
-    const results = await Result.find({
+    const filter = {
       className: req.params.className,
       term: req.params.term,
-      deleted: { $ne: true } // <-- Already present, keep it
-    });
+      deleted: { $ne: true } // <-- Ensures only non-deleted results
+    };
+    const results = await Result.find(filter);
     res.json(results);
   } catch (err) {
     res.status(500).json({ error: err.message });
