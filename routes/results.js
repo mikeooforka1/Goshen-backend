@@ -9,18 +9,18 @@ const resultSchema = new mongoose.Schema({
   className: { type: String, required: true },
   term: { type: String, enum: ['first', 'second', 'third'], required: true },
   subject: { type: String, required: true },
-  score: { type: Number, required: true },
+  score: { type: mongoose.Schema.Types.Mixed, required: true },        // <--- changed
   remarks: { type: String },
   date: { type: Date, default: Date.now },
 
   // Extra fields for robust communication
-  projectScore: { type: Number },
-  firstCatScore: { type: Number },
-  secondCatScore: { type: Number },
-  examScore: { type: Number },
-  totalScore: { type: Number },
-  maxScore: { type: Number },
-  minScore: { type: Number },
+  projectScore: { type: mongoose.Schema.Types.Mixed },                 // <--- changed
+  firstCatScore: { type: mongoose.Schema.Types.Mixed },                // <--- changed
+  secondCatScore: { type: mongoose.Schema.Types.Mixed },               // <--- changed
+  examScore: { type: mongoose.Schema.Types.Mixed },                    // <--- changed
+  totalScore: { type: mongoose.Schema.Types.Mixed },                   // <--- changed
+  maxScore: { type: mongoose.Schema.Types.Mixed },                     // <--- changed
+  minScore: { type: mongoose.Schema.Types.Mixed },                     // <--- changed
   grade: { type: String },
   remark: { type: String },
 
@@ -30,8 +30,8 @@ const resultSchema = new mongoose.Schema({
   present: { type: Number },
   absent: { type: Number },
   projectDefence: { type: String },
-  overallScore: { type: Number },
-  average: { type: Number },
+  overallScore: { type: mongoose.Schema.Types.Mixed },                 // <--- changed
+  average: { type: mongoose.Schema.Types.Mixed },                      // <--- changed
   nextTerm: { type: String },
   teacherComment: { type: String },
   signatureDate: { type: String },
