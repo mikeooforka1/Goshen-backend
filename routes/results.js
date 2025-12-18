@@ -259,6 +259,17 @@ router.post('/save-all', async (req, res) => {
       }
     }
 
+    // After saving all tray subjects, soft-delete any subject results not in the tray (except 'Overall' and CA)
+    await Result.updateMany(
+      {
+        studentId,
+        className,
+        term,
+        subject: { $nin: subjects.concat(subjects.map(s => `${s} C/A`)).concat(['Overall']) }
+      },
+      { $set: { deleted: true } }
+    );
+
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
