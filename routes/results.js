@@ -198,14 +198,17 @@ router.post('/save-all', async (req, res) => {
 
     // Save subject scores (project/cat/exam/min/max/grade/remark)
     for (const subject of subjects) {
-      console.log('Saving subject:', subject, {
-        exam: rest[`${subject}_exam`],
-        project: rest[`${subject}_project`],
-        cat1: rest[`${subject}_cat1`],
-        cat2: rest[`${subject}_cat2`],
-        grade: rest[`${subject}_grade`],
-        remark: rest[`${subject}_remark`],
+      // Check if this subject is soft-deleted for this student/class/term
+      const existing = await Result.findOne({
+        studentId,
+        className,
+        term,
+        subject
       });
+      if (existing && existing.deleted) {
+        // Skip saving if soft-deleted
+        continue;
+      }
       const subjectUpdate = {
         teacherId,
         className,
@@ -255,17 +258,6 @@ router.post('/save-all', async (req, res) => {
         );
       }
     }
-
-    // Soft-delete any subject results not in the current tray (except 'Overall' and CA)
-    await Result.updateMany(
-      {
-        studentId,
-        className,
-        term,
-        subject: { $nin: subjects.concat(subjects.map(s => `${s} C/A`)).concat(['Overall']) }
-      },
-      { $set: { deleted: true } }
-    );
 
     res.json({ success: true });
   } catch (err) {
@@ -320,17 +312,57 @@ router.post('/save-subject-scores', async (req, res) => {
 
 // In your backend (results.js)
 router.post('/delete-subject', async (req, res) => {
-  const { className, term, subject } = req.body;
+  const { className, term, subject, studentId } = req.body;
+  if (!studentId) {
+    return res.status(400).json({ error: 'studentId is required' });
+  }
   await Result.updateMany(
     {
       className,
       term,
       subject,
-      deleted: { $ne: true }
+      studentId
     },
     { $set: { deleted: true } }
   );
   res.json({ success: true });
+});
+
+// Add a subject for a student immediately (if not already present)
+router.post('/add-subject', async (req, res) => {
+  try {
+    const { studentId, teacherId, className, term, subject } = req.body;
+    if (!studentId || !teacherId || !className || !term || !subject) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+    // Only create if not found at all (never restore soft-deleted)
+    let result = await Result.findOne({
+      studentId,
+      className,
+      term,
+      subject
+    });
+    if (!result) {
+      // Create new if not found
+      result = await Result.create({
+        studentId,
+        teacherId,
+        className,
+        term,
+        subject,
+        score: 0,
+        deleted: false
+      });
+      return res.json({ success: true, result });
+    } else if (result.deleted) {
+      // If soft-deleted, do NOT restore
+      return res.status(403).json({ error: 'Subject was deleted and cannot be restored.' });
+    }
+    // If already exists and not deleted, do nothing
+    return res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;
