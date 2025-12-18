@@ -50,7 +50,10 @@ const resultSchema = new mongoose.Schema({
   creativity: { type: Number },
 
   // Pushed status
-  pushed: { type: Boolean, default: false }
+  pushed: { type: Boolean, default: false },
+
+  // Soft delete
+  deleted: { type: Boolean, default: false },
 });
 const Result = mongoose.model('Result', resultSchema);
 
@@ -124,10 +127,12 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
       return res.status(400).json({ error: 'Invalid studentId' });
     }
+    // For student results
     const filter = {
       studentId: req.params.studentId,
       term: req.params.term,
-      className: { $regex: new RegExp(`^${req.params.className}$`, 'i') }
+      className: { $regex: new RegExp(`^${req.params.className}$`, 'i') },
+      deleted: { $ne: true }
     };
     if (req.query.pushed === 'true') filter.pushed = true;
 
@@ -141,7 +146,11 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
 // Get all results for a class and term (for teacher overview)
 router.get('/class/:className/:term', async (req, res) => {
   try {
-    const results = await Result.find({ className: req.params.className, term: req.params.term });
+    const results = await Result.find({
+      className: req.params.className,
+      term: req.params.term,
+      deleted: { $ne: true }
+    });
     res.json(results);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -242,6 +251,17 @@ router.post('/save-all', async (req, res) => {
         );
       }
     }
+
+    // Soft-delete any subject results not in the current tray (except 'Overall' and CA)
+    await Result.updateMany(
+      {
+        studentId,
+        className,
+        term,
+        subject: { $nin: subjects.concat(subjects.map(s => `${s} C/A`)).concat(['Overall']) }
+      },
+      { $set: { deleted: true } }
+    );
 
     res.json({ success: true });
   } catch (err) {
