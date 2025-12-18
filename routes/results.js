@@ -225,8 +225,8 @@ router.post('/save-all', async (req, res) => {
             Number(rest[`${subject}_cat1`] ?? 0) +
             Number(rest[`${subject}_cat2`] ?? 0) +
             Number(rest[`${subject}_exam`] ?? 0)),
-        maxScore: rest[`${subject}_maxScore`] ?? 0,
-        minScore: rest[`${subject}_minScore`] ?? 0,
+        maxScore: rest[`${subject}_maxScore`] ?? '', // <-- updated
+        minScore: rest[`${subject}_minScore`] ?? '', // <-- updated
         grade: rest[`${subject}_grade`] ?? '',
         remark: rest[`${subject}_remark`] ?? '',
         date: new Date(),
