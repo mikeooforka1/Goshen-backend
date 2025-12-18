@@ -313,16 +313,16 @@ router.post('/save-subject-scores', async (req, res) => {
 // In your backend (results.js)
 router.post('/delete-subject', async (req, res) => {
   const { className, term, subject, studentId } = req.body;
-  if (!studentId) {
-    return res.status(400).json({ error: 'studentId is required' });
+  const filter = {
+    className,
+    term,
+    subject
+  };
+  if (studentId) {
+    filter.studentId = studentId;
   }
   await Result.updateMany(
-    {
-      className,
-      term,
-      subject,
-      studentId
-    },
+    filter,
     { $set: { deleted: true } }
   );
   res.json({ success: true });
