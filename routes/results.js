@@ -111,7 +111,11 @@ router.get('/student/:studentId/:term', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
       return res.status(400).json({ error: 'Invalid studentId' });
     }
-    const filter = { studentId: req.params.studentId, term: req.params.term };
+    const filter = { 
+      studentId: req.params.studentId, 
+      term: req.params.term,
+      deleted: { $ne: true } // <-- Add this line
+    };
     if (req.query.pushed === 'true') filter.pushed = true;
 
     const results = await Result.find(filter);
@@ -132,7 +136,7 @@ router.get('/student/:studentId/:term/:className', async (req, res) => {
       studentId: req.params.studentId,
       term: req.params.term,
       className: { $regex: new RegExp(`^${req.params.className}$`, 'i') },
-      deleted: { $ne: true }
+      deleted: { $ne: true } // <-- Already present, keep it
     };
     if (req.query.pushed === 'true') filter.pushed = true;
 
@@ -149,7 +153,7 @@ router.get('/class/:className/:term', async (req, res) => {
     const results = await Result.find({
       className: req.params.className,
       term: req.params.term,
-      deleted: { $ne: true }
+      deleted: { $ne: true } // <-- Already present, keep it
     });
     res.json(results);
   } catch (err) {
