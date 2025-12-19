@@ -28,7 +28,7 @@ const resultSchema = new mongoose.Schema({
   academicYear: { type: String },
   schoolOpened: { type: Number },
   present: { type: Number },
-  absent: { type: Number },
+  absent: { type: mongoose.Schema.Types.Mixed }, // <-- allow both number and string
   projectDefence: { type: String },
   overallScore: { type: mongoose.Schema.Types.Mixed },                 // <--- changed
   average: { type: mongoose.Schema.Types.Mixed },                      // <--- changed
@@ -180,6 +180,12 @@ router.post('/save-all', async (req, res) => {
     // Only set pushed if explicitly provided
     const updatePushed = typeof pushed === 'boolean';
 
+    // --- PATCH: Ensure absent is saved as '(nil)' if value is 0 or '0' ---
+    if (rest.absent === 0 || rest.absent === '0') {
+      rest.absent = '(nil)';
+    }
+    // ---------------------------------------------------------------
+
     // Save "Overall" result document (includes meta, key ratings, comments, etc.)
     const overallUpdate = {
       teacherId,
@@ -188,7 +194,8 @@ router.post('/save-all', async (req, res) => {
     };
     if (updatePushed) overallUpdate.pushed = pushed;
     Object.keys(overallUpdate).forEach(key => {
-      if (overallUpdate[key] === undefined) delete overallUpdate[key];
+      if (overallUpdate[key] === undefined || overallUpdate[key] === null) delete overallUpdate[key];
+      // Do NOT delete if value is 0 or '(nil)'
     });
 
     await Result.findOneAndUpdate(
