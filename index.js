@@ -10,7 +10,11 @@ const xss = require('xss-clean');
 const path = require('path'); // <-- Added path import
 
 const app = express();
-const PORT = 5000;
+
+// Trust Render's first reverse proxy
+app.set("trust proxy", 1);
+
+const PORT = process.env.PORT || 5000;
 
 // Security middlewares
 app.use(helmet()); // Sets secure HTTP headers
