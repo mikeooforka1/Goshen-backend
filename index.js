@@ -7,7 +7,7 @@ const session = require('express-session');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
-const path = require('path'); // <-- Added path import
+const path = require('path');
 
 const app = express();
 
@@ -21,16 +21,26 @@ app.use(helmet()); // Sets secure HTTP headers
 app.use(mongoSanitize()); // Prevents MongoDB operator injection
 app.use(xss()); // Prevents XSS attacks
 
+// Allowed origins
+const allowedOrigins = [
+  'https://goshenacademy.site',
+  'https://www.goshenacademy.site',
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000'
+];
+
 // Robust CORS setup for real-time API requests from frontend
 app.use(cors({
-  origin: [
-    'https://goshenacademy.site', // deployed frontend
-    'https://www.goshenacademy.site',
-    'http://localhost:3000' // local frontend for development
-  ],
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   preflightContinue: false,
   optionsSuccessStatus: 204
 }));
@@ -42,35 +52,30 @@ app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
 // Serve uploads as static files with CORS for both local and deployed frontend
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
   setHeaders: (res, filePath) => {
-    const allowedOrigins = [
-      'http://localhost:3000',
-      'https://goshenacademy.site'
-    ];
     const origin = res.req.headers.origin;
     if (allowedOrigins.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
-    console.log('[Static setHeaders] Set headers for file:', filePath);
   }
 }));
 
-// Connect to MongoDB
-console.log('MongoDB URI:', process.env.MONGODB_URI);
+// Connect to MongoDB (credential logging removed for security)
 mongoose.connect(process.env.MONGODB_URI, { useNewUrlParser: true, useUnifiedTopology: true })
   .then(() => console.log('MongoDB connected'))
   .catch(err => console.error('MongoDB error:', err));
 
 // Session middleware for robust authentication
 app.use(session({
-  secret: process.env.JWT_SECRET, // Use secret from .env for better security
+  name: '__Secure-goshen-sid',
+  secret: process.env.JWT_SECRET || 'strong-session-key',
   resave: false,
   saveUninitialized: false,
   cookie: {
     maxAge: 30 * 60 * 1000, // 30 minutes
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production', // Use HTTPS in production
-    sameSite: 'lax'
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
   }
 }));
 
@@ -99,10 +104,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Global error handler for robustness
+// Global error handler for robustness (safe from stack trace leak)
 app.use((err, req, res, next) => {
-  console.error('Global error:', err);
-  res.status(500).json({ error: err.message, stack: err.stack });
+  console.error('Global error:', err.message);
+  res.status(500).json({ error: 'Internal server error.' });
 });
 
 app.listen(PORT, () => {
