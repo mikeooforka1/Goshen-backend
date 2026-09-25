@@ -25,6 +25,7 @@ app.use(xss()); // Prevents XSS attacks
 const allowedOrigins = [
   'https://goshenacademy.site',
   'https://www.goshenacademy.site',
+  'https://goshenprinathacademy.site',
   'http://localhost:3000',
   'http://localhost:3001',
   'http://127.0.0.1:3000'
