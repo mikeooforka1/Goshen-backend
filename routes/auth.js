@@ -7,6 +7,17 @@ const xss = require("xss-clean");
 
 const escapeRegex = (str) => (str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Robust space-insensitive and case-insensitive class matcher
+const buildClassRegex = (classNameStr) => {
+  if (!classNameStr) return new RegExp("^$", "i");
+  // Remove all spaces and special characters for a foolproof match
+  const clean = classNameStr.trim().replace(/\s+/g, "");
+  const escaped = escapeRegex(clean);
+  // Matches regardless of spaces scattered inside the class name in DB
+  const pattern = "^\\s*" + escaped.split("").join("\\s*") + "\\s*$";
+  return new RegExp(pattern, "i");
+};
+
 // Apply input sanitization
 router.use(mongoSanitize());
 router.use(xss());
@@ -32,7 +43,6 @@ router.post("/login", async (req, res) => {
     const role = req.body.role.trim().toLowerCase();
     const token = req.body.token.trim();
     const rawClass = typeof req.body.className === "string" ? req.body.className.trim() : "";
-    const cleanClassName = rawClass.replace(/\s+/g, "");
 
     if (!["student", "teacher", "admin"].includes(role)) {
       return res.status(400).json({ error: "Invalid role." });
@@ -46,13 +56,19 @@ router.post("/login", async (req, res) => {
     if (role === "admin") {
       user = await User.findOne({ role, token });
     } else {
-      if (!cleanClassName) {
+      if (!rawClass) {
         return res.status(400).json({ error: "Class is required." });
       }
+      
+      // Fallback strategy: try exact match first, then fallback to regex flexibility
       user = await User.findOne({
         role,
         token,
-        className: { $regex: new RegExp(`^${escapeRegex(cleanClassName)}$`, "i") }
+        $or: [
+          { className: rawClass },
+          { className: { $regex: new RegExp(`^${escapeRegex(rawClass)}$`, "i") } },
+          { className: buildClassRegex(rawClass) }
+        ]
       });
     }
 
@@ -123,11 +139,6 @@ function requireAuth(req, res, next) {
   }
   res.status(401).json({ error: "Unauthorized" });
 }
-
-// Protected route example
-router.get("/protected-data", requireAuth, async (req, res) => {
-  res.json({ data: "Secret data" });
-});
 
 // Logout route
 router.post("/logout", (req, res) => {

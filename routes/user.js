@@ -2,6 +2,16 @@ const express = require('express');
 const User = require('../models/User');
 const router = express.Router();
 
+const escapeRegex = (str) => (str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const buildClassRegex = (classNameStr) => {
+  if (!classNameStr) return new RegExp("^$", "i");
+  const noSpaces = classNameStr.trim().replace(/\s+/g, "");
+  const escaped = escapeRegex(noSpaces);
+  const pattern = "^\\s*" + escaped.split("").join("\\s*") + "\\s*$";
+  return new RegExp(pattern, "i");
+};
+
 // Get all unique class names with student count and teacher info
 router.get('/class-list', async (req, res) => {
   try {
@@ -33,7 +43,8 @@ router.get('/class-list', async (req, res) => {
 // Returns all students in a class, regardless of term
 router.get('/class/:className/all/students', async (req, res) => {
   try {
-    const students = await User.find({ className: req.params.className, role: 'student' }).select('-token');
+    const classRegex = buildClassRegex(req.params.className);
+    const students = await User.find({ className: classRegex, role: 'student' }).select('-token');
     res.json(students);
   } catch (err) {
     console.error('Error in GET /api/user/class/:className/all/students:', err);
@@ -100,7 +111,8 @@ router.delete('/:id', async (req, res) => {
 router.get('/class/:className/:term/students', async (req, res) => {
   console.log('[GET] /api/user/class/:className/:term/students', req.params);
   try {
-    const students = await User.find({ className: req.params.className, role: 'student', term: req.params.term });
+    const classRegex = buildClassRegex(req.params.className);
+    const students = await User.find({ className: classRegex, role: 'student', term: req.params.term });
     res.json(students);
   } catch (err) {
     console.error('Error in GET /class/:className/:term/students:', err);
@@ -112,7 +124,8 @@ router.get('/class/:className/:term/students', async (req, res) => {
 router.get('/class/:className/:term/teacher', async (req, res) => {
   console.log('[GET] /api/user/class/:className/:term/teacher', req.params);
   try {
-    const teacher = await User.findOne({ className: req.params.className, role: 'teacher', term: req.params.term });
+    const classRegex = buildClassRegex(req.params.className);
+    const teacher = await User.findOne({ className: classRegex, role: 'teacher', term: req.params.term });
     if (!teacher) return res.status(404).json({ error: 'Teacher not found for this class and term' });
     res.json(teacher);
   } catch (err) {
@@ -120,6 +133,5 @@ router.get('/class/:className/:term/teacher', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
 
 module.exports = router;
