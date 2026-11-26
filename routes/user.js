@@ -52,6 +52,40 @@ router.get('/class/:className/all/students', async (req, res) => {
   }
 });
 
+// Get all available class names for dropdowns.
+// Keep this route ABOVE '/:id' so it is registered as an explicit endpoint.
+router.get('/classes/all', async (req, res) => {
+  try {
+    const rawClassNames = await User.distinct('className');
+
+    // Normalize whitespace and deduplicate case-insensitively while
+    // preserving the first stored spelling for display/API compatibility.
+    const seen = new Set();
+    const classes = rawClassNames
+      .filter((value) => typeof value === 'string')
+      .map((value) => value.trim().replace(/\s+/g, ' '))
+      .filter((className) => {
+        if (!className) return false;
+        const key = className.toLocaleLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+      )
+      .map((className) => ({ className }));
+
+    return res.status(200).json(classes);
+  } catch (err) {
+    console.error('Error in GET /api/user/classes/all:', err);
+    return res.status(500).json({
+      error: 'Unable to retrieve classes.',
+      message: process.env.NODE_ENV === 'development' ? err.message : undefined,
+    });
+  }
+});
+
 // Get user profile by ID (student, teacher, or admin)
 router.get('/:id', async (req, res) => {
   console.log('[GET] /api/user/:id', req.params);
