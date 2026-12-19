@@ -14,7 +14,7 @@ const app = express();
 // Trust Render's first reverse proxy
 app.set("trust proxy", 1);
 
-const PORT = process.env.PORT || 5010;
+const PORT = process.env.PORT || 5900;
 
 // Security middlewares
 app.use(helmet()); // Sets secure HTTP headers
