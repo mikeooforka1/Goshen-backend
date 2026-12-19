@@ -14,22 +14,19 @@ const app = express();
 // Trust Render's first reverse proxy
 app.set("trust proxy", 1);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5010;
 
 // Security middlewares
 app.use(helmet()); // Sets secure HTTP headers
 app.use(mongoSanitize()); // Prevents MongoDB operator injection
 app.use(xss()); // Prevents XSS attacks
 
-// Allowed origins
-const allowedOrigins = [
-  'https://goshenacademy.site',
-  'https://www.goshenacademy.site',
-  'https://goshenprinathacademy.site',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:3000'
-];
+// Comma-separated browser origins, for example:
+// CORS_ALLOWED_ORIGINS=https://goshenprinathacademy.site,http://localhost:3000
+const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
 
 // Robust CORS setup for real-time API requests from frontend
 app.use(cors({
